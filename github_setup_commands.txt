@@ -1,0 +1,25 @@
+# GitHub 新倉庫 OIR_demo 建立命令
+
+# 1. 初始化 Git 倉庫
+cd "C:\Users\aaron\Desktop\JE\7. OIR Project\git_demo"
+git init
+
+# 2. 添加所有文件到 Git
+git add .
+
+# 3. 建立第一次提交
+git commit -m "Initial commit: OIR P12 檢驗系統 - 已移除敏感資訊"
+
+# 4. 設定主分支名稱
+git branch -M main
+
+# 5. 添加 GitHub 遠端倉庫（請先在 GitHub 建立名為 OIR_demo 的倉庫）
+git remote add origin https://github.com/YOUR_USERNAME/OIR_demo.git
+
+# 6. 推送到 GitHub
+git push -u origin main
+
+# 注意事項：
+# - 請將 YOUR_USERNAME 替換為您的 GitHub 使用者名稱
+# - 請先在 GitHub 網站上建立名為 "OIR_demo" 的新倉庫
+# - 建議設為私人倉庫如果您不想公開分享

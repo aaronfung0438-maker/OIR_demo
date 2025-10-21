@@ -1,0 +1,872 @@
+{% extends "base.html" %}
+
+{% block title %}OIR P12 - 檢驗數據輸入{% endblock %}
+
+{% block extra_css %}
+<style>
+/* 強制Bootstrap網格系統正常工作 */
+.info-section .row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    margin-left: -15px !important;
+    margin-right: -15px !important;
+}
+
+.info-section .col-3 {
+    flex: 0 0 25% !important;
+    max-width: 25% !important;
+    padding-left: 15px !important;
+    padding-right: 15px !important;
+    position: relative !important;
+    width: 100% !important;
+}
+
+/* 特別針對additionalInfo的樣式 */
+#additionalInfo {
+    display: flex !important;
+    flex-wrap: wrap !important;
+}
+
+#additionalInfo .col-3 {
+    flex: 0 0 25% !important;
+    max-width: 25% !important;
+    display: inline-block !important;
+    float: left !important;
+    padding-left: 15px !important;
+    padding-right: 15px !important;
+}
+
+/* 清除浮動 */
+#additionalInfo::after {
+    content: "" !important;
+    display: table !important;
+    clear: both !important;
+}
+    .info-section {
+        background-color: white;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .measurement-section {
+        background-color: white;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .measurement-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+    
+    .measurement-table th,
+    .measurement-table td {
+        border: 1px solid #000;
+        padding: 8px;
+        text-align: center;
+        vertical-align: middle;
+        min-width: 50px;
+    }
+    
+    .measurement-table th {
+        background-color: #f8f9fa;
+        font-weight: bold;
+    }
+    
+    .measurement-input {
+        width: 100%;
+        border: none;
+        text-align: center;
+        padding: 4px;
+        background: transparent;
+    }
+    
+    .measurement-input:focus {
+        outline: 2px solid #007bff;
+        background-color: #e3f2fd;
+    }
+    
+    .measurement-input.valid {
+        background-color: #d4edda;
+    }
+    
+    .measurement-input.invalid-high {
+        background-color: #f8d7da;
+    }
+    
+    .measurement-input.invalid-low {
+        background-color: #fff3cd;
+    }
+    
+    .result-accept {
+        background-color: #d4edda;
+        color: #155724;
+        font-weight: bold;
+    }
+    
+    .result-reject {
+        background-color: #f8d7da;
+        color: #721c24;
+        font-weight: bold;
+    }
+    
+    .result-pending {
+        background-color: #f8f9fa;
+        color: #6c757d;
+    }
+    
+    .readonly-field {
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        padding: 8px;
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4><i class="fas fa-clipboard-check me-2"></i>檢驗數據輸入</h4>
+            </div>
+            <div class="card-body">
+                <!-- 基本信息區域 -->
+                <div class="info-section">
+                    <h5 class="mb-3">基本信息</h5>
+                    <div class="row">
+                        <div class="col-3">
+                            <label for="inspectionDate" class="form-label">檢驗日期</label>
+                            <input type="date" class="form-control" id="inspectionDate" onchange="loadOISByDate()" required>
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="setToday()">今天</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setYesterday()">昨天</button>
+                            </div>
+                        </div>
+                        
+                        <div class="col-3">
+                            <label for="oisNumber" class="form-label">OIS編號</label>
+                            <select class="form-select" id="oisNumber" onchange="loadOISInfo()" required>
+                                <option value="">請選擇</option>
+                                {% for ois in ois_list %}
+                                <option value="{{ ois }}">{{ ois }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="col-3" id="modelSection" style="display: none;">
+                            <label class="form-label">型號</label>
+                            <div class="readonly-field" id="modelNumber">-</div>
+                        </div>
+                        
+                        <div class="col-3" id="lotSection" style="display: none;">
+                            <label class="form-label">批號</label>
+                            <div class="readonly-field" id="lotNumber">-</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row" id="additionalInfo" style="display: none; flex-wrap: wrap;">
+                        <div class="col-3" style="flex: 0 0 25%; max-width: 25%; padding-left: 15px; padding-right: 15px; display: inline-block; float: left;">
+                            <label class="form-label">數量</label>
+                            <div class="readonly-field" id="shipmentSize">-</div>
+                        </div>
+                        <div class="col-3" style="flex: 0 0 25%; max-width: 25%; padding-left: 15px; padding-right: 15px; display: inline-block; float: left;">
+                            <label class="form-label">位置</label>
+                            <div class="readonly-field" id="location">-</div>
+                        </div>
+                        <div class="col-3" style="flex: 0 0 25%; max-width: 25%; padding-left: 15px; padding-right: 15px; display: inline-block; float: left;">
+                            <label class="form-label">操作員</label>
+                            <div class="readonly-field" id="operator">-</div>
+                        </div>
+                        <div class="col-3" style="flex: 0 0 25%; max-width: 25%; padding-left: 15px; padding-right: 15px; display: inline-block; float: left;">
+                            <label class="form-label">版本號</label>
+                            <select class="form-select" id="versionSelect" onchange="changeVersion()" style="display: none;">
+                                <option value="1">版本 1</option>
+                            </select>
+                            <div class="readonly-field" id="versionNumber">-</div>
+                        </div>
+                        <div style="clear: both;"></div>
+                    </div>
+                </div>
+
+                <!-- 測量數據區域 -->
+                <div class="measurement-section" id="measurementSection" style="display: none;">
+                    <h5 class="mb-3">測量數據</h5>
+                    <div class="table-responsive">
+                        <table class="measurement-table" id="measurementTable">
+                            <!-- 動態生成的測量表格 -->
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 控制按鈕 -->
+                <div class="text-center" id="controlButtons" style="display: none;">
+                    <button type="button" class="btn btn-secondary me-2" onclick="fillSampleData()">
+                        <i class="fas fa-database me-1"></i>填入範例數據
+                    </button>
+                    <button type="button" id="generateBtn" class="btn btn-success" onclick="generateReport()">
+                        <i class="fas fa-file-excel me-1"></i>生成報告
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentConfig = null;
+let currentStandards = [];
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+    setToday();
+});
+
+// 設置今天日期
+function setToday() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('inspectionDate').value = today;
+    loadOISByDate(); // 設置日期後載入對應的 OIS
+}
+
+// 設置昨天日期
+function setYesterday() {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    document.getElementById('inspectionDate').value = yesterday.toISOString().split('T')[0];
+    loadOISByDate(); // 設置日期後載入對應的 OIS
+}
+
+// 根據選擇的日期載入 OIS 編號列表
+async function loadOISByDate() {
+    const selectedDate = document.getElementById('inspectionDate').value;
+    const oisSelect = document.getElementById('oisNumber');
+    
+    if (!selectedDate) {
+        // 清空 OIS 選項
+        oisSelect.innerHTML = '<option value="">請選擇</option>';
+        clearAllOISRelatedInfo();
+        return;
+    }
+    
+    try {
+        // 顯示載入中
+        oisSelect.innerHTML = '<option value="">載入中...</option>';
+        oisSelect.disabled = true;
+        
+        const response = await fetch(`/api/ois_list?date=${selectedDate}`);
+        if (!response.ok) {
+            throw new Error('無法載入 OIS 編號列表');
+        }
+        
+        const data = await response.json();
+        
+        // 清空並重新填充 OIS 選項
+        oisSelect.innerHTML = '<option value="">請選擇</option>';
+        
+        if (data.success && data.ois_list && data.ois_list.length > 0) {
+            data.ois_list.forEach(ois => {
+                const option = document.createElement('option');
+                option.value = ois;
+                option.textContent = ois;
+                oisSelect.appendChild(option);
+            });
+            showToast(`載入了 ${data.ois_list.length} 個 OIS 編號 (日期: ${selectedDate})`, 'success');
+        } else {
+            showToast(`日期 ${selectedDate} 沒有找到任何 OIS 編號`, 'warning');
+        }
+        
+        oisSelect.disabled = false;
+        clearAllOISRelatedInfo(); // 清除所有相關的 OIS 信息
+        
+    } catch (error) {
+        console.error('載入 OIS 編號失敗:', error);
+        oisSelect.innerHTML = '<option value="">載入失敗</option>';
+        oisSelect.disabled = false;
+        clearAllOISRelatedInfo(); // 錯誤時也清除信息
+        showToast('載入 OIS 編號失敗: ' + error.message, 'error');
+    }
+}
+
+// 載入OIS信息
+async function loadOISInfo() {
+    const oisNumber = document.getElementById('oisNumber').value;
+    
+    if (!oisNumber) {
+        hideOISInfo();
+        return;
+    }
+    
+    try {
+        // 先檢查是否已有報告
+        await checkExistingReport(oisNumber);
+        
+        const response = await fetch(`/api/ois/${oisNumber}`);
+        if (!response.ok) {
+            throw new Error('無法載入OIS信息');
+        }
+        
+        const data = await response.json();
+        if (data.success) {
+            displayOISInfo(data);
+            generateMeasurementTable(data.standards);
+        } else {
+            throw new Error(data.error || '無法載入OIS信息');
+        }
+        
+    } catch (error) {
+        console.error('載入OIS信息失敗:', error);
+        showToast('載入OIS信息失敗: ' + error.message, 'error');
+        hideOISInfo();
+    }
+}
+
+async function checkExistingReport(oisNumber) {
+    try {
+        console.log(`🔍 檢查 OIS ${oisNumber} 是否已有報告...`);
+        
+        const response = await fetch(`/api/check_existing_report/${oisNumber}`);
+        if (!response.ok) {
+            console.warn('檢查現有報告失敗');
+            return;
+        }
+        
+        const data = await response.json();
+        if (data.success) {
+            if (data.has_existing_report) {
+                const latestDate = data.latest_report_date ? new Date(data.latest_report_date).toLocaleString() : '未知';
+                showToast(`⚠️ 該 OIS 已有 ${data.report_count} 個報告，最新：${latestDate}`, 'error');
+                console.warn(`🚨 OIS ${oisNumber} 已有 ${data.report_count} 個現有報告`);
+            } else {
+                showToast(`✅ OIS ${oisNumber} 尚無報告記錄`, 'success');
+                console.log(`✅ OIS ${oisNumber} 可以生成新報告`);
+            }
+        }
+    } catch (error) {
+        console.error('檢查現有報告時出錯:', error);
+        // 不影響主要流程，只是警告
+    }
+}
+
+// 全局變數
+let currentModelNumber = null;
+let availableVersions = [];
+
+// 顯示OIS信息
+function displayOISInfo(data) {
+    document.getElementById('modelNumber').textContent = data.model_number || '-';
+    document.getElementById('lotNumber').textContent = data.lot_number || '-';
+    document.getElementById('shipmentSize').textContent = data.shipment_size || '-';
+    document.getElementById('location').textContent = data.location || '-';
+    document.getElementById('operator').textContent = data.operator || '-';
+    
+    // 保存全局變數
+    currentModelNumber = data.model_number;
+    availableVersions = data.available_versions || [1];
+    
+    const versionSelect = document.getElementById('versionSelect');
+    const versionNumber = document.getElementById('versionNumber');
+    
+    // 顯示版本警告（如果有）
+    if (data.version_warnings && data.version_warnings.length > 0) {
+        data.version_warnings.forEach(warning => {
+            console.warn('🚨 版本警告:', warning);
+            showToast(warning, 'error');
+        });
+    }
+    
+    // 簡單邏輯：如果有多個版本，顯示選擇框；否則顯示只讀文字
+    if (availableVersions.length > 1) {
+        // 多版本：顯示下拉選單
+        versionSelect.innerHTML = '';
+        availableVersions.forEach(version => {
+            const option = document.createElement('option');
+            option.value = version;
+            option.textContent = `版本 ${version}`;
+            if (version === data.current_version) {
+                option.selected = true;
+            }
+            versionSelect.appendChild(option);
+        });
+        versionSelect.style.display = 'block';
+        versionNumber.style.display = 'none';
+    } else {
+        // 單版本：顯示只讀文字
+        versionSelect.style.display = 'none';
+        versionNumber.style.display = 'block';
+        versionNumber.textContent = data.current_version || '1';
+    }
+    
+    // 顯示相關區域
+    document.getElementById('modelSection').style.display = 'block';
+    document.getElementById('lotSection').style.display = 'block';
+    const additionalInfo = document.getElementById('additionalInfo');
+    additionalInfo.style.display = 'flex';
+    additionalInfo.style.flexWrap = 'wrap';
+    document.getElementById('measurementSection').style.display = 'block';
+    document.getElementById('controlButtons').style.display = 'block';
+}
+
+// 隱藏OIS信息
+function hideOISInfo() {
+    document.getElementById('modelSection').style.display = 'none';
+    document.getElementById('lotSection').style.display = 'none';
+    document.getElementById('additionalInfo').style.display = 'none';
+    document.getElementById('measurementSection').style.display = 'none';
+    document.getElementById('controlButtons').style.display = 'none';
+}
+
+// 清除所有 OIS 相關信息（當日期改變時調用）
+function clearAllOISRelatedInfo() {
+    // 隱藏所有相關區塊
+    hideOISInfo();
+    
+    // 清空所有顯示的信息
+    document.getElementById('modelNumber').textContent = '-';
+    document.getElementById('lotNumber').textContent = '-';
+    document.getElementById('shipmentSize').textContent = '-';
+    document.getElementById('location').textContent = '-';
+    document.getElementById('operator').textContent = '-';
+    
+    // 清空測量表格
+    const tableContainer = document.getElementById('measurementTableContainer');
+    if (tableContainer) {
+        tableContainer.innerHTML = '';
+    }
+    
+    // 重置 OIS 選擇為預設值
+    const oisSelect = document.getElementById('oisNumber');
+    if (oisSelect.value && !oisSelect.disabled) {
+        oisSelect.value = '';
+    }
+    
+    console.log('✅ 已清除所有 OIS 相關信息');
+}
+
+// 版本變更處理（統一版本，所有項目一起更新）
+async function changeVersion() {
+    const selectedVersion = document.getElementById('versionSelect').value;
+    
+    if (!currentModelNumber || !selectedVersion) {
+        return;
+    }
+    
+    try {
+        console.log(`🔄 切換型號 ${currentModelNumber} 到版本 ${selectedVersion}（所有項目統一更新）...`);
+        
+        const response = await fetch(`/api/standards/${currentModelNumber}?version=${selectedVersion}`);
+        if (!response.ok) {
+            throw new Error('無法載入標準');
+        }
+        
+        const data = await response.json();
+        if (data.success) {
+            // 重新生成測量表格（所有項目使用統一版本邏輯）
+            generateMeasurementTable(data.standards);
+            console.log(`✅ 已切換到版本 ${selectedVersion}，所有項目已更新`);
+            showToast(`已切換到版本 ${selectedVersion}`, 'success');
+        } else {
+            throw new Error(data.error || '載入標準失敗');
+        }
+        
+    } catch (error) {
+        console.error('切換版本失敗:', error);
+        showToast('切換版本失敗: ' + error.message, 'error');
+    }
+}
+
+
+// 生成測量數據表格（動態列數）
+function generateMeasurementTable(standards) {
+    if (!standards || standards.length === 0) {
+        console.log('沒有標準數據，無法生成測量表格');
+        return;
+    }
+    
+    currentStandards = standards;
+    const table = document.getElementById('measurementTable');
+    table.innerHTML = '';
+    
+    console.log('生成測量表格，標準數據:', standards);
+    
+    // 計算最大測量點數
+    const maxMeasurementCount = Math.max(...standards.map(std => std.measurement_count || 1));
+    console.log('最大測量點數:', maxMeasurementCount);
+    
+    // 創建表頭
+    const headerRow = document.createElement('tr');
+    headerRow.innerHTML = `
+        <th>Item No.</th>
+        <th>Standard</th>
+        <th>Upper Limit</th>
+        <th>Lower Limit</th>
+        <th>Unit</th>
+    `;
+    
+    // 動態添加測量點列
+    for (let i = 1; i <= maxMeasurementCount; i++) {
+        const th = document.createElement('th');
+        th.textContent = i;
+        th.style.minWidth = '60px';
+        headerRow.appendChild(th);
+    }
+    
+    headerRow.innerHTML += `<th>Acc</th><th>Rej</th>`;
+    table.appendChild(headerRow);
+    
+    // 為每個檢驗項目創建行
+    standards.forEach(standard => {
+        console.log('處理標準項目:', standard);
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${standard.item_number || 'N/A'}</td>
+            <td>${standard.standard || ''}</td>
+            <td>${standard.upper_limit !== null && standard.upper_limit !== undefined ? standard.upper_limit : 'N/A'}</td>
+            <td>${standard.lower_limit !== null && standard.lower_limit !== undefined ? standard.lower_limit : 'N/A'}</td>
+            <td>${standard.unit || ''}</td>
+        `;
+        
+        // 動態添加測量點輸入框
+        for (let i = 1; i <= maxMeasurementCount; i++) {
+            const td = document.createElement('td');
+            if (i <= (standard.measurement_count || 1)) {
+                const step = getInputStep(standard.unit);
+                td.innerHTML = `
+                    <input type="number" class="measurement-input" 
+                           data-item="${standard.item_number}" 
+                           data-point="${i}" 
+                           data-version="${standard.version_number}"
+                           step="${step}" 
+                           onchange="validateInput(this)">
+                `;
+            } else {
+                td.style.backgroundColor = '#f8f9fa';
+                td.innerHTML = '-';
+            }
+            row.appendChild(td);
+        }
+        
+        // 添加Acc/Rej列
+        const accTd = document.createElement('td');
+        accTd.className = 'result-pending';
+        accTd.id = `acc${standard.item_number}`;
+        accTd.textContent = '-';
+        row.appendChild(accTd);
+        
+        const rejTd = document.createElement('td');
+        rejTd.className = 'result-pending';
+        rejTd.id = `rej${standard.item_number}`;
+        rejTd.textContent = '-';
+        row.appendChild(rejTd);
+        
+        table.appendChild(row);
+    });
+}
+
+// 獲取輸入步長
+function getInputStep(unit) {
+    if (!unit) return '0.01';
+    const unitLower = unit.toLowerCase();
+    if (unitLower.includes('mm')) return '0.01';
+    if (unitLower.includes('g')) return '0.1';
+    if (unitLower.includes('kg')) return '0.01';
+    return '0.01';
+}
+
+// 驗證輸入
+function validateInput(input) {
+    const itemNumber = parseInt(input.dataset.item);
+    const value = parseFloat(input.value);
+    
+    // 找到對應的標準
+    const standard = currentStandards.find(std => std.item_number === itemNumber);
+    if (!standard) return;
+    
+    // 清除之前的樣式
+    input.classList.remove('valid', 'invalid-high', 'invalid-low');
+    
+    if (!isNaN(value)) {
+        const upperLimit = standard.upper_limit;
+        const lowerLimit = standard.lower_limit;
+        
+        if (upperLimit !== null && value > upperLimit) {
+            input.classList.add('invalid-high');
+        } else if (lowerLimit !== null && value < lowerLimit) {
+            input.classList.add('invalid-low');
+        } else {
+            input.classList.add('valid');
+        }
+    }
+    
+    updateAccRejStatus(itemNumber);
+}
+
+// 更新Acc/Rej狀態
+function updateAccRejStatus(itemNumber) {
+    const inputs = document.querySelectorAll(`input[data-item="${itemNumber}"]`);
+    const standard = currentStandards.find(std => std.item_number === itemNumber);
+    const accCell = document.getElementById(`acc${itemNumber}`);
+    const rejCell = document.getElementById(`rej${itemNumber}`);
+    
+    if (!standard || !accCell || !rejCell) return;
+    
+    let totalInputs = 0;
+    let validInputs = 0;
+    let invalidInputs = 0;
+    
+    inputs.forEach(input => {
+        const value = parseFloat(input.value);
+        if (!isNaN(value)) {
+            totalInputs++;
+            const upperLimit = standard.upper_limit;
+            const lowerLimit = standard.lower_limit;
+            
+            if ((upperLimit === null || value <= upperLimit) && 
+                (lowerLimit === null || value >= lowerLimit)) {
+                validInputs++;
+            } else {
+                invalidInputs++;
+            }
+        }
+    });
+    
+    const expectedCount = standard.measurement_count || 1;
+    
+    if (totalInputs === expectedCount) {
+        if (invalidInputs === 0) {
+            accCell.textContent = '✓';
+            accCell.className = 'result-accept';
+            rejCell.textContent = '';
+            rejCell.className = 'result-pending';
+        } else {
+            accCell.textContent = '';
+            accCell.className = 'result-pending';
+            rejCell.textContent = '✗';
+            rejCell.className = 'result-reject';
+        }
+    } else {
+        accCell.textContent = '-';
+        accCell.className = 'result-pending';
+        rejCell.textContent = '-';
+        rejCell.className = 'result-pending';
+    }
+}
+
+// 填入範例數據
+function fillSampleData() {
+    currentStandards.forEach(standard => {
+        const measurementCount = standard.measurement_count || 1;
+        const upperLimit = standard.upper_limit;
+        const lowerLimit = standard.lower_limit;
+        const description = standard.item_description || '';
+        const standardText = standard.standard || '';
+        
+        console.log(`🎯 項目 ${standard.item_number}: 需要 ${measurementCount} 個測量點`);
+        
+        // 只選擇前 measurementCount 個測量點
+        for (let i = 1; i <= measurementCount; i++) {
+            const input = document.querySelector(`input[data-item="${standard.item_number}"][data-point="${i}"]`);
+            
+            if (input && input.type === 'number') {
+                let value;
+                const decimals = getDecimalPlaces(standard.unit);
+                
+                // 根據項目描述和限制生成合理的數據
+                if (description.toLowerCase().includes('bump shear force') || 
+                    description.toLowerCase().includes('shear')) {
+                    // Bump Shear Force - 下限是17.52，生成18-25N範圍的數據
+                    value = Math.random() * 7 + 18;
+                } else if (upperLimit !== null && lowerLimit !== null) {
+                    // 有上下限的項目，在範圍內生成數據
+                    const baseValue = (upperLimit + lowerLimit) / 2;
+                    const range = upperLimit - lowerLimit;
+                    const variation = (Math.random() - 0.5) * range * 0.6;
+                    value = baseValue + variation;
+                } else if (upperLimit !== null) {
+                    // 只有上限，生成小於上限的值
+                    value = Math.random() * upperLimit * 0.8;
+                } else if (lowerLimit !== null) {
+                    // 只有下限，生成大於下限的值
+                    value = lowerLimit + Math.random() * 5;
+                } else {
+                    // 無限制，根據單位生成合理範圍的數據
+                    const unit = (standard.unit || '').toLowerCase();
+                    if (unit.includes('mm')) {
+                        value = Math.random() * 2 - 1; // -1 到 1 mm
+                    } else if (unit.includes('n')) {
+                        value = Math.random() * 10 + 5; // 5 到 15 N
+                    } else if (unit.includes('g')) {
+                        value = Math.random() * 10 + 45; // 45 到 55 g
+                    } else {
+                        value = Math.random() * 10;
+                    }
+                }
+                
+                input.value = value.toFixed(decimals);
+                validateInput(input);
+                console.log(`  📝 測量點 ${i}: ${value.toFixed(decimals)}`);
+            }
+        }
+    });
+    
+    showToast('範例數據填入完成', 'success');
+}
+
+// 獲取小數位數
+function getDecimalPlaces(unit) {
+    if (!unit) return 2;
+    const unitLower = unit.toLowerCase();
+    if (unitLower.includes('mm')) return 2;
+    if (unitLower.includes('g')) return 1;
+    return 2;
+}
+
+// 生成報告
+async function generateReport() {
+    const oisNumber = document.getElementById('oisNumber').value;
+    const inspectionDate = document.getElementById('inspectionDate').value;
+    
+    // 詳細調試信息
+    console.log('🔍 生成報告調試信息:');
+    console.log('  - OIS Number 元素:', document.getElementById('oisNumber'));
+    console.log('  - OIS Number 值:', oisNumber);
+    console.log('  - OIS Number 類型:', typeof oisNumber);
+    console.log('  - 檢驗日期:', inspectionDate);
+    console.log('  - 檢驗日期類型:', typeof inspectionDate);
+    
+    if (!oisNumber || !inspectionDate) {
+        console.error('❌ 驗證失敗 - OIS或日期為空:');
+        console.error('  - OIS Number 為空:', !oisNumber);
+        console.error('  - 檢驗日期為空:', !inspectionDate);
+        showToast('請先選擇OIS編號和檢驗日期', 'error');
+        return;
+    }
+    
+    // 檢查是否所有數據都已輸入
+    const allInputs = document.querySelectorAll('.measurement-input[type="number"]');
+    let allFilled = true;
+    const measurements = {};
+    
+    allInputs.forEach(input => {
+        if (input.value === '') {
+            allFilled = false;
+        } else {
+            const itemNumber = parseInt(input.dataset.item);
+            const pointNumber = parseInt(input.dataset.point);
+            const value = parseFloat(input.value);
+            
+            if (!measurements[itemNumber]) {
+                measurements[itemNumber] = [];
+            }
+            measurements[itemNumber][pointNumber - 1] = value;
+        }
+    });
+    
+    if (!allFilled) {
+        showToast('請完成所有測量數據的輸入', 'error');
+        return;
+    }
+    
+    // 準備報告數據，確保沒有 undefined 值
+    const getTextContent = (id) => {
+        const element = document.getElementById(id);
+        const text = element ? element.textContent : '';
+        return text && text !== '-' ? text : '';
+    };
+    
+    const getCurrentVersion = () => {
+        const versionSelect = document.getElementById('versionSelect');
+        const versionNumber = document.getElementById('versionNumber');
+        
+        if (versionSelect.style.display !== 'none' && versionSelect.value) {
+            return versionSelect.value;
+        } else {
+            return getTextContent('versionNumber') || '1';
+        }
+    };
+    
+    
+    const reportData = {
+        inspection_date: inspectionDate || '',
+        ois_number: oisNumber || '',
+        model_number: getTextContent('modelNumber'),
+        lot_number: getTextContent('lotNumber'),
+        shipment_size: getTextContent('shipmentSize'),
+        location: getTextContent('location'),
+        operator: getTextContent('operator'),
+        version_number: getCurrentVersion(),
+        measurements: measurements || [],
+        standards: currentStandards || []
+    };
+    
+    // 檢查必要字段
+    console.log('🔍 檢查報告數據:');
+    console.log('  - reportData:', reportData);
+    console.log('  - reportData.ois_number:', reportData.ois_number);
+    console.log('  - reportData.ois_number 類型:', typeof reportData.ois_number);
+    
+    if (!reportData.ois_number) {
+        console.error('❌ reportData.ois_number 驗證失敗');
+        console.error('  - 值:', reportData.ois_number);
+        console.error('  - 原始 oisNumber:', oisNumber);
+        showToast('請先選擇 OIS 編號', 'error');
+        return;
+    }
+    
+    console.log('📊 準備報告數據:', reportData);
+    
+    try {
+        // 顯示生成中狀態
+        const generateBtn = document.getElementById('generateBtn');
+        const originalText = generateBtn.innerHTML;
+        generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>生成中...';
+        generateBtn.disabled = true;
+        
+        showToast('正在生成報告...', 'success');
+        
+        // 調用API生成報告
+        const response = await fetch('/api/generate_report', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(reportData)
+        });
+        
+        const result = await response.json();
+        
+        console.log('📋 API 響應:', result);
+        
+        if (result.success) {
+            showToast(`報告生成成功！檔案已保存為 ${result.filename}`, 'success');
+            
+            // 顯示保存位置資訊
+            alert(`✅ 報告已保存至系統：\n\n📁 檔案位置: excel_report\\${result.filename}\n💾 資料庫: SQL Server files 表\n\n報告已完成，無需下載。`);
+            
+            // 報告生成成功，顯示成功訊息
+            showToast('報告生成成功！文件已保存到: ' + result.filename, 'success');
+        } else {
+            const errorMessage = result.error || result.message || '未知錯誤';
+            console.error('❌ 報告生成失敗:', errorMessage);
+            showToast('報告生成失敗: ' + errorMessage, 'error');
+        }
+    } catch (error) {
+        console.error('生成報告時出錯:', error);
+        showToast('生成報告時出錯，請檢查網絡連接', 'error');
+    } finally {
+        // 恢復按鈕狀態
+        const generateBtn = document.getElementById('generateBtn');
+        generateBtn.innerHTML = '<i class="fas fa-file-excel me-1"></i>生成報告';
+        generateBtn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang|default('zh-TW') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ translations.system_title|default('OIR P12 - 檢驗系統') }}{% endblock %}</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        
+        .navbar-brand {
+            font-weight: bold;
+            color: #007bff !important;
+        }
+        
+        .card {
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+        
+        .card-header {
+            background-color: #007bff;
+            color: white;
+            border-radius: 8px 8px 0 0 !important;
+            font-weight: 500;
+        }
+        
+        .btn-primary {
+            background-color: #007bff;
+            border-color: #007bff;
+        }
+        
+        .btn-primary:hover {
+            background-color: #0056b3;
+            border-color: #0056b3;
+        }
+        
+        .table {
+            font-size: 0.9rem;
+        }
+        
+        .measurement-table {
+            font-size: 0.85rem;
+        }
+        
+        .measurement-table th,
+        .measurement-table td {
+            padding: 0.5rem;
+            text-align: center;
+            vertical-align: middle;
+        }
+        
+        .measurement-input {
+            width: 60px;
+            text-align: center;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            padding: 0.25rem;
+        }
+        
+        .measurement-input:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25);
+        }
+        
+        .valid-input {
+            background-color: #d4edda;
+            border-color: #28a745;
+        }
+        
+        .invalid-input {
+            background-color: #f8d7da;
+            border-color: #dc3545;
+        }
+        
+        .result-pass {
+            background-color: #d4edda;
+            color: #155724;
+            font-weight: bold;
+        }
+        
+        .result-fail {
+            background-color: #f8d7da;
+            color: #721c24;
+            font-weight: bold;
+        }
+        
+        .loading-spinner {
+            display: none;
+        }
+        
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1055;
+        }
+        
+        @media (max-width: 768px) {
+            .measurement-table {
+                font-size: 0.75rem;
+            }
+            
+            .measurement-input {
+                width: 50px;
+            }
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 導航欄 -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="fas fa-clipboard-check me-2"></i>
+                <span id="navSystemTitle">{{ translations.system_title|default('OIR P12 檢驗系統') }}</span>
+            </a>
+            
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="fas fa-edit me-1"></i><span id="navDataInput">{{ translations.data_input|default('數據輸入') }}</span>
+                        </a>
+                    </li>
+                </ul>
+                
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" id="languageSelector">
+                            <i class="fas fa-globe me-1"></i><span id="currentLanguage">繁體中文</span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item language-option" href="#" data-lang="zh-TW" data-name="繁體中文">繁體中文</a></li>
+                            <li><a class="dropdown-item language-option" href="#" data-lang="zh-CN" data-name="简体中文">简体中文</a></li>
+                            <li><a class="dropdown-item language-option" href="#" data-lang="en" data-name="English">English</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要內容 -->
+    <div class="container mt-4">
+        <!-- Flash 消息 -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                        <i class="fas fa-{{ 'exclamation-circle' if category == 'error' else 'check-circle' }} me-2"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Toast 容器 -->
+    <div class="toast-container">
+        <div id="successToast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-check-circle text-success me-2"></i>
+                <strong class="me-auto" id="toastSuccessTitle">{{ translations.success|default('成功') }}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+        
+        <div id="errorToast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-exclamation-circle text-danger me-2"></i>
+                <strong class="me-auto" id="toastErrorTitle">{{ translations.error|default('錯誤') }}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+        
+        <div id="warningToast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                <strong class="me-auto" id="toastWarningTitle">{{ translations.warning|default('警告') }}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- 多語言支援 JavaScript -->
+    <script>
+        // 全局翻譯變數
+        let currentLang = '{{ current_lang|default("zh-TW") }}';
+        let translations = {{ translations|tojson|safe }};
+        
+        // 語言切換函數
+        async function switchLanguage(lang, langName) {
+            try {
+                // 更新當前語言顯示
+                document.getElementById('currentLanguage').textContent = langName;
+                
+                // 從服務器獲取新的翻譯
+                const response = await fetch(`/api/translations/${lang}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentLang = lang;
+                    translations = data.translations;
+                    
+                    // 更新頁面文字
+                    updatePageText();
+                    
+                    console.log(`✅ 語言切換為: ${langName}`);
+                }
+            } catch (error) {
+                console.error('語言切換失敗:', error);
+            }
+        }
+        
+        // 更新頁面文字（由子頁面實現）
+        function updatePageText() {
+            // 更新導航欄
+            document.getElementById('navSystemTitle').textContent = translations.system_title;
+            document.getElementById('navDataInput').textContent = translations.data_input;
+            document.getElementById('toastSuccessTitle').textContent = translations.success;
+            document.getElementById('toastErrorTitle').textContent = translations.error;
+            document.getElementById('toastWarningTitle').textContent = translations.warning;
+            
+            // 觸發自定義事件，讓子頁面更新
+            window.dispatchEvent(new CustomEvent('languageChanged', { detail: { lang: currentLang, translations: translations } }));
+        }
+        
+        // 綁定語言選擇器事件
+        document.addEventListener('DOMContentLoaded', function() {
+            const languageOptions = document.querySelectorAll('.language-option');
+            languageOptions.forEach(option => {
+                option.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const lang = this.getAttribute('data-lang');
+                    const langName = this.getAttribute('data-name');
+                    switchLanguage(lang, langName);
+                });
+            });
+        });
+    </script>
+    
+    <!-- 共用 JavaScript -->
+    <script>
+        // Toast 顯示函數
+        function showToast(message, type = 'success') {
+            const toastId = type === 'success' ? 'successToast' : 'errorToast';
+            const toast = document.getElementById(toastId);
+            toast.querySelector('.toast-body').textContent = message;
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+        }
+        
+        // AJAX 請求錯誤處理
+        function handleAjaxError(xhr) {
+            let message = '發生未知錯誤';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                message = xhr.responseJSON.message;
+            } else if (xhr.statusText) {
+                message = xhr.statusText;
+            }
+            showToast(message, 'error');
+        }
+        
+        // 格式化日期
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('zh-TW');
+        }
+        
+        // 格式化數字
+        function formatNumber(number, decimals = 2) {
+            return parseFloat(number).toFixed(decimals);
+        }
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
